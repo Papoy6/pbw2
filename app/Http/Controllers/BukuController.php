@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Buku;
+use App\Models\Category;
+use App\Http\Requests\StoreBukuRequest;
+use App\Http\Requests\UpdateBukuRequest;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+
+class BukuController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        $bukus = Buku::with('category')->get();
+        return view('buku.index', compact('bukus'));
+            
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        $categories = Category::all();
+        return view('buku.create', compact('categories'));
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(StoreBukuRequest $request)
+{
+    $validatedData = $request->validated();
+
+    if ($request->file('sampul')) {
+        $validatedData['sampul'] = $request->file('sampul')->store('sampul-buku');
+    }
+
+    Buku::create($validatedData);
+
+    return redirect('/buku');
+}
+
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(Buku $buku)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit($id)
+    {
+        $buku = Buku::findOrFail($id);
+        $categories = Category::all();
+        return view('buku.update', compact('buku', 'categories'));
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(UpdateBukuRequest $request, $id)
+    {
+        $ValidatedData = $request->validated([
+            'judul' => 'required',
+            'penulis' => 'required',
+            'kategori' => 'required',
+            'sampul' => 'image|file|max:2048',
+        ]);
+
+        if ($request->file('sampul')) {
+            if ($request->sampulLama) {
+                Storage::delete($request->sampulLama);
+            }
+            $ValidatedData['sampul'] = $request->file('sampul')->store('/sampul-buku');
+        }
+        Buku::where('id', $id) ->update($ValidatedData);
+        return redirect('/buku')->with('success', 'Data buku berhasil diperbaharui!');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy($id)
+    {
+        $test = DB::table('bukus')->select('sampul')
+        ->where('id', $id)
+        ->get();
+        if ($test[0]->sampul) {
+            Storage::delete($test[0]->sampul);
+        }
+        Buku::destroy($id);
+        return redirect('/buku');
+    }
+}
