@@ -9,7 +9,6 @@ use App\Http\Requests\UpdateBukuRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-
 class BukuController extends Controller
 {
     /**
@@ -19,7 +18,6 @@ class BukuController extends Controller
     {
         $bukus = Buku::with('category')->get();
         return view('buku.index', compact('bukus'));
-            
     }
 
     /**
@@ -35,25 +33,24 @@ class BukuController extends Controller
      * Store a newly created resource in storage.
      */
     public function store(StoreBukuRequest $request)
-{
-    $validatedData = $request->validated();
+    {
+        $validatedData = $request->validated();
 
-    if ($request->file('sampul')) {
-        $validatedData['sampul'] = $request->file('sampul')->store('sampul-buku');
+        if ($request->file('sampul')) {
+            $validatedData['sampul'] = $request->file('sampul')->store('sampul-buku');
+        }
+
+        Buku::create($validatedData);
+
+        return redirect('/buku')->with('success', 'Buku berhasil ditambahkan!');
     }
-
-    Buku::create($validatedData);
-
-    return redirect('/buku');
-}
-
 
     /**
      * Display the specified resource.
      */
     public function show(Buku $buku)
     {
-        //
+        return view('buku.show', compact('buku'));
     }
 
     /**
@@ -63,7 +60,7 @@ class BukuController extends Controller
     {
         $buku = Buku::findOrFail($id);
         $categories = Category::all();
-        return view('buku.update', compact('buku', 'categories'));
+        return view('buku.edit', compact('buku', 'categories'));
     }
 
     /**
@@ -71,21 +68,21 @@ class BukuController extends Controller
      */
     public function update(UpdateBukuRequest $request, $id)
     {
-        $ValidatedData = $request->validated([
-            'judul' => 'required',
-            'penulis' => 'required',
-            'kategori' => 'required',
-            'sampul' => 'image|file|max:2048',
-        ]);
+        $validatedData = $request->validated();
+
+        $buku = Buku::findOrFail($id);
 
         if ($request->file('sampul')) {
-            if ($request->sampulLama) {
-                Storage::delete($request->sampulLama);
+            // Hapus sampul lama jika ada
+            if ($buku->sampul) {
+                Storage::delete($buku->sampul);
             }
-            $ValidatedData['sampul'] = $request->file('sampul')->store('/sampul-buku');
+            $validatedData['sampul'] = $request->file('sampul')->store('sampul-buku');
         }
-        Buku::where('id', $id) ->update($ValidatedData);
-        return redirect('/buku')->with('success', 'Data buku berhasil diperbaharui!');
+
+        $buku->update($validatedData);
+
+        return redirect('/buku')->with('success', 'Data buku berhasil diperbarui!');
     }
 
     /**
@@ -93,13 +90,15 @@ class BukuController extends Controller
      */
     public function destroy($id)
     {
-        $test = DB::table('bukus')->select('sampul')
-        ->where('id', $id)
-        ->get();
-        if ($test[0]->sampul) {
-            Storage::delete($test[0]->sampul);
+        $buku = Buku::findOrFail($id);
+        
+        // Hapus file sampul jika ada
+        if ($buku->sampul) {
+            Storage::delete($buku->sampul);
         }
-        Buku::destroy($id);
-        return redirect('/buku');
+        
+        $buku->delete();
+
+        return redirect('/buku')->with('success', 'Buku berhasil dihapus!');
     }
 }
